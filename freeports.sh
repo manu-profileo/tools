@@ -4,20 +4,23 @@ echo "Entrez les ports à libérer (séparés par des espaces) :"
 read -r ports
 
 for port in $ports; do
-    echo "🔍 Recherche du processus sur le port $port..."
-    pids=$(sudo lsof -t -i :$port)
+    echo "🔍 Recherche du processus en LISTEN sur le port $port..."
+    # Récupérer uniquement les PIDs en LISTEN
+    pids=$(sudo lsof -t -iTCP:$port -sTCP:LISTEN)
 
     if [ -z "$pids" ]; then
-        echo "✅ Aucun process n'utilise le port $port."
+        echo "✅ Aucun process en LISTEN sur le port $port."
     else
-        echo "⚠️ Le(s) process suivant(s) utilisent le port $port :"
-        sudo lsof -i :$port
+        echo "⚠️ Le(s) process suivant(s) écoutent sur le port $port :"
+        sudo lsof -nP -iTCP:$port -sTCP:LISTEN
 
-        echo -n "Voulez-vous les tuer ? (o/n) : "
+        echo -n "Voulez-vous les tuer ? [O/n] : "
         read -r rep
-        if [[ "$rep" == "o" || "$rep" == "O" ]]; then
+
+        # Si rien saisi ou 'o'/'O' -> tuer
+        if [[ -z "$rep" || "$rep" =~ ^[oO]$ ]]; then
             sudo kill -9 $pids
-            echo "💀 Process sur le port $port tué."
+            echo "💀 Process en LISTEN sur le port $port tué."
         else
             echo "⏭️ Port $port laissé tel quel."
         fi
